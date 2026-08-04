@@ -134,10 +134,28 @@ def check_cpu_num(config):
         return False
     return True
 
-def self_check():
+def self_check(settings=None):
+    """
+    check_vmx_pt() probes a KVM_VMX_PT_SUPPORTED ioctl that only exists on the
+    custom Nyx KVM module. That is correct for the vmx PT backend, which
+    needs exactly that module, but it predates the perf backend, which drives
+    perf_event_open() directly and needs no such module, and by design will
+    not have it on the stock kernel it is meant to run on. Skip the probe
+    when the perf backend is explicitly requested (via qemu_extra carrying
+    "-global nyx.pt_backend=perf", the same mechanism nyx_realize() reads on
+    the QEMU side to select it) so this check does not block a combination it
+    was never testing.
+    """
     if not check_version():
         return False
-    if not check_vmx_pt():
+
+    qemu_extra = getattr(settings, "qemu_extra", None) if settings else None
+    using_perf_backend = bool(qemu_extra) and "pt_backend=perf" in qemu_extra
+
+    if using_perf_backend:
+        logger.info("pt_backend=perf requested, skipping the vmx_pt (Nyx KVM "
+                    "module) capability check.")
+    elif not check_vmx_pt():
         return False
     return True
 
