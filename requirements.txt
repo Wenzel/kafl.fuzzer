@@ -1,5 +1,5 @@
 mmh3==5.1.0
-lz4==4.4.3
+lz4==4.4.5
 psutil==7.0.0
 fastrand==2.0.1
 inotify==0.2.10

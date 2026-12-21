@@ -4,12 +4,16 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 import logging
+import multiprocessing
 from pprint import pformat
 
 from kafl_fuzzer.common.config import settings, update_from_namespace, validate, ConfigParserBuilder
 from kafl_fuzzer.common.logger import setup_basic_logging
 
 def main():
+    # workers receive the settings object, which cannot be pickled:
+    # Python 3.14 no longer forks by default
+    multiprocessing.set_start_method("fork")
     parser_builder = ConfigParserBuilder()
     parser = parser_builder()
     # parse cmdline args
