@@ -431,7 +431,7 @@ def verify_dbg(config, qemu_verbose=False):
 def start(settings: LazySettings):
     print_banner("kAFL Debugger")
 
-    if not self_check(settings):
+    if not self_check():
         return 1
 
     if not post_self_check(settings):

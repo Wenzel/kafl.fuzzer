@@ -53,7 +53,7 @@ def start(settings: LazySettings):
 
     print_banner("kAFL Fuzzer")
 
-    if not self_check(settings):
+    if not self_check():
         return 1
 
     workdir   = settings.workdir
