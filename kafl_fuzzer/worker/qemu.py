@@ -10,6 +10,7 @@ Launch Qemu VMs and execute test inputs produced by kAFL-Fuzzer.
 import ctypes
 import mmap
 import os
+import shlex
 import socket
 import struct
 import subprocess
@@ -19,6 +20,7 @@ import shutil
 import logging
 from typing import Optional
 
+from kafl_fuzzer.common.self_check import qemu_is_legacy
 from kafl_fuzzer.common.util import strdump, print_hprintf
 from kafl_fuzzer.technique.redqueen.workdir import RedqueenWorkdir
 from kafl_fuzzer.worker.execution_result import ExecutionResult
@@ -100,7 +102,9 @@ class qemu:
                 range_b = hex(self.config[f"ip{i}"][1]).replace("L", "")
                 self.cmd += ",ip" + str(i) + "_a=" + range_a + ",ip" + str(i) + "_b=" + range_b
 
-        self.cmd = [_f for _f in self.cmd.split(" ") if _f]
+        # shlex: the bridge QEMU needs -cpu ...,model-id="... NYX vCPU (NO-PT)", which has spaces
+        self.cmd = shlex.split(self.cmd)
+        legacy = qemu_is_legacy(self.config.qemu_path)
 
         if self.config.qemu_serial:
             # config.qemu_serial should just contain the device(s) to emulate, with id=kafl_serial
@@ -111,7 +115,7 @@ class qemu:
 
         if self.config.log:
             self.cmd.extend(["-D", self.qemu_trace_log])
-            if self.config.debug:
+            if self.config.debug and legacy:
                 self.cmd.extend(["-d", "nyx"])
                 #self.cmd.extend(["-d", "kafl,trace:kvm*"])
 
@@ -137,6 +141,10 @@ class qemu:
         # Qemu extra options
         if self.config.qemu_extra:
             self.cmd.extend(self.config.qemu_extra.split(" "))
+
+        # The nyx device of the bridge QEMU takes its root snapshot by itself, in every worker
+        if not legacy:
+            return
 
         # Fast VM snapshot configuration
         self.cmd.append("-fast_vm_reload")

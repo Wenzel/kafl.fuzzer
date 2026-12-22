@@ -3,6 +3,7 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
+import functools
 import os
 import sys
 import subprocess
@@ -93,6 +94,12 @@ def check_vmx_pt():
 
     return True
 
+@functools.lru_cache(maxsize=None)
+def qemu_is_legacy(qemu_path):
+    """True for the QEMU-Nyx 4.2 fork, False for a QEMU that has the nyx device of qemu-libafl-bridge."""
+    output = subprocess.run([qemu_path, "-version"], capture_output=True, text=True).stdout
+    return "QEMU-PT" in output and "(kAFL)" in output
+
 def check_qemu_version(config):
     qemu_path = config.qemu_path
 
@@ -100,19 +107,13 @@ def check_qemu_version(config):
         logger.error("Could not find QEMU at %s..." % qemu_path)
         return False
 
-    output = ""
     try:
-        proc = subprocess.Popen(
-                [qemu_path, "-version"],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE)
-        assert proc.stdout
-        output = str(proc.stdout.readline())
-        proc.wait()
-    except:
+        has_nyx = qemu_is_legacy(qemu_path) or subprocess.run(
+                [qemu_path, "-device", "nyx,help"], capture_output=True).returncode == 0
+    except OSError:
         logger.error("Failed to execute %s...?" % qemu_path)
         return False
-    if not ("QEMU-PT" in output and "(kAFL)" in output):
+    if not has_nyx:
         logger.error("Qemu executable at %s is missing the kAFL patch?" % qemu_path)
         return False
 
